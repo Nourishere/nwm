@@ -180,7 +180,7 @@ void unmap(XUnmapEvent *unmap_event)
 			reclaim_primary();
 		}
 		temp = clients->prev;
-		while (temp->prev) {
+		while (temp) {
 			reconfigure(temp);
 			temp = temp->prev;
 		}
@@ -194,8 +194,13 @@ void add_client_window(Window window)
 		return;
 	new_client->window = window;
 	new_client->next = 0;
-	new_client->prev = clients;
-	clients->next = new_client;
+	if (clients) {
+		new_client->prev = clients;
+		clients->next = new_client;
+	} else { // This is the only window
+		new_client->prev = 0;
+		head = new_client;
+	}
 
 	clients = new_client;
 }
@@ -203,16 +208,19 @@ void add_client_window(Window window)
 void remove_client_window(Window window)
 {
 	client *removed = clients;
-	while (removed->window != window && removed->prev)
+	while (removed && removed->window != window)
 		removed = removed->prev;
-	if (!removed->prev)
+	if (!removed)
 		return;
 	if (removed->next)
 		removed->next->prev = removed->prev;
-	removed->prev->next = removed->next;
+	if (removed->prev)
+		removed->prev->next = removed->next;
 
 	if (removed == clients)
 		clients = removed->prev;
+	if (removed == head)
+		head = head->next;
 	free(removed);
 }
 
@@ -222,7 +230,7 @@ void tile(void)
 
 	client *temp = clients->prev;
 	// Reconfigure other windows
-	while (temp->prev) {
+	while (temp) {
 		reconfigure(temp);
 		temp = temp->prev;
 	}
@@ -337,10 +345,7 @@ int main_error_handler(Display *disp, XErrorEvent *err)
 
 void setup(void)
 {
-	clients = (client *) malloc(sizeof(client));
-	clients->next = 0;
-	clients->prev = 0;
-	head = clients;
+	root_window = XDefaultRootWindow(main_display);
 
 	rootw_attr = (XWindowAttributes *) malloc(sizeof(XWindowAttributes));
 
