@@ -6,6 +6,10 @@
 #ifndef __NWM_H
 #define __NWM_H
 
+// Mod key selection (set this to your prefered modifier key)
+// Options: ControlMask, ShiftMask, Mod1Mask, Mod2Mask, Mod3Mask, Mod4Mask
+#define MODKEY ControlMask
+
 // Prototypes
 void check_other_wm(void);
 void map_wm_window(void);
