@@ -34,7 +34,7 @@ client *clients, *head;
 // Prototypes
 void handle_events(XEvent * next_event);
 void map(XMapRequestEvent * map_event);
-void unmap(XUnmapEvent * unmap_event);
+void destroy(XUnmapEvent * unmap_event);
 void configure(XConfigureRequestEvent * configure_event);
 void circulate(XCirculateRequestEvent * circulate_event);
 int main_error_handler(Display * disp, XErrorEvent * err);
@@ -119,8 +119,8 @@ void handle_events(XEvent *next_event)
 		configure(&next_event->xconfigurerequest);
 	} else if (event == MapRequest) {	/* Handle mapping requests */
 		map(&next_event->xmaprequest);
-	} else if (event == UnmapNotify) {
-		unmap(&next_event->xunmap);
+	} else if (event == DestroyNotify) {
+		destroy(&next_event->xunmap);
 	} else {
 		return;
 	}
@@ -130,9 +130,15 @@ void handle_events(XEvent *next_event)
 void map(XMapRequestEvent *map_event)
 {
 	add_client_window(map_event->window);
+	XEvent ev;
 	window_count++;
 
-	if (window_count > 1)
+	// Wait till pending events are done before tiling
+	if (window_count > 1) {
+		while (XPending(main_display)) {
+			XNextEvent(main_display, &ev);
+			handle_events(&ev);
+		}
 		tile();
 	else {			// Map the first window full screen
 		set_the_one_and_only();
@@ -159,10 +165,11 @@ static void set_the_one_and_only()
 	    rootw_attr->height - WM_WINDOW_HEIGHT;
 }
 
-void unmap(XUnmapEvent *unmap_event)
+void destroy(XUnmapEvent *unmap_event)
 {
 	client *temp;
 	int primary = 0;
+
 	if (unmap_event->window == clients->window)
 		primary = 1;
 
@@ -335,6 +342,9 @@ int main_error_handler(Display *disp, XErrorEvent *err)
 	if (error == BadAccess) {
 		puts("nwm: another WM is running..");
 		exit(err->error_code);
+	// Ignore possible races with dying clients
+	} else if (error == BadWindow) {
+		return 0;
 	}
 	XGetErrorText(disp, error, error_buffer, ERROR_BUFFER_LEN);
 	if (error_buffer)
